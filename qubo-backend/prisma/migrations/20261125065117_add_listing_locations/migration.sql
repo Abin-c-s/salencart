@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE `Listing` ADD COLUMN `city` VARCHAR(191) NULL,
+    ADD COLUMN `country` VARCHAR(191) NOT NULL DEFAULT 'India',
+    ADD COLUMN `locality` VARCHAR(191) NULL,
+    ADD COLUMN `state` VARCHAR(191) NULL;

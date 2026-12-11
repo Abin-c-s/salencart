@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  name            String
+  email           String    @unique
+  password        String
+  phone           String?
+  avatar          String?
+  location        String?
+  role            String    @default("USER")
+  isBlocked       Boolean   @default(false)
+  resetCode       String?
+  resetCodeExpiry DateTime?
+
+  listings      Listing[]
+  wishlists     Wishlist[]
+  notifications Notification[]
+  createdOffers Offer[]        @relation("CreatedOffers")
+
+  buyerConversations  Conversation[] @relation("BuyerConversations")
+  sellerConversations Conversation[] @relation("SellerConversations")
+  sentMessages        Message[]      @relation("SentMessages")
+  receivedReviews     Review[]       @relation("SellerReviews")
+  givenReviews        Review[]       @relation("BuyerReviews")
+  sentOffers          Offer[]        @relation("BuyerOffers")
+  receivedOffers      Offer[]        @relation("SellerOffers")
+  reports             Report[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  image       String?
+  listings    Listing[]
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Listing {
+  id          Int     @id @default(autoincrement())
+  title       String
+  description String  @db.Text
+  price       Decimal @db.Decimal(12, 2)
+  condition   String?
+  status      String  @default("ACTIVE")
+  country     String  @default("India")
+  state       String?
+  city        String?
+  locality    String?
+  images       Json?
+  specs        Json?
+  isNegotiable Boolean   @default(true)
+  isFeatured   Boolean   @default(false)
+  expiresAt    DateTime?
+  views        Int       @default(0)
+  offers       Offer[]
+
+  userId     Int
+  categoryId Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+  conversations Conversation[]
+  wishlists     Wishlist[]
+  reports       Report[]
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Conversation {
+  id Int @id @default(autoincrement())
+
+  listingId Int
+  buyerId   Int
+  sellerId  Int
+
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  listing  Listing   @relation(fields: [listingId], references: [id])
+  buyer    User      @relation("BuyerConversations", fields: [buyerId], references: [id])
+  seller   User      @relation("SellerConversations", fields: [sellerId], references: [id])
+  messages Message[]
+  offers   Offer[]
+
+  @@unique([listingId, buyerId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  content        String   @db.Text
+  imageUrl       String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("SentMessages", fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model Wishlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  listingId Int
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId])
+  @@index([listingId])
+}
+
+model Notification {
+  id      Int     @id @default(autoincrement())
+  userId  Int
+  type    String
+  title   String
+  message String  @db.Text
+  link    String?
+  isRead  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+model Review {
+  id      Int     @id @default(autoincrement())
+  rating  Int
+  comment String? @db.Text
+
+  buyerId  Int
+  sellerId Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  buyer  User @relation("BuyerReviews", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller User @relation("SellerReviews", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([buyerId, sellerId])
+  @@index([sellerId])
+  @@index([buyerId])
+}
+
+model Offer {
+  id      Int     @id @default(autoincrement())
+  amount  Decimal @db.Decimal(12, 2)
+  status  String  @default("PENDING")
+  message String? @db.Text
+
+  buyerId        Int
+  sellerId       Int
+  listingId      Int
+  conversationId Int
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdById   Int
+  createdBy     User     @relation("CreatedOffers", fields: [createdById], references: [id], onDelete: Cascade)
+  parentOfferId Int?
+  parentOffer   Offer?   @relation("OfferCounterOffers", fields: [parentOfferId], references: [id], onDelete: SetNull)
+  counterOffers Offer[]  @relation("OfferCounterOffers")
+
+  buyer        User         @relation("BuyerOffers", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller       User         @relation("SellerOffers", fields: [sellerId], references: [id], onDelete: Cascade)
+  listing      Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([listingId])
+  @@index([conversationId])
+  @@index([status])
+}
+
+model Report {
+  id        Int      @id @default(autoincrement())
+  listingId Int
+  userId    Int
+  reason    String
+  details   String?  @db.Text
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, userId])
+  @@index([listingId])
+  @@index([userId])
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  subject   String
+  message   String   @db.Text
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+}
