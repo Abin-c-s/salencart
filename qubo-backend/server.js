@@ -24,9 +24,14 @@ const server = http.createServer(app);
 // Server refreshed for updated environment configuration
 const PORT = process.env.PORT || 5000;
 
+// Add your deployed frontend URL(s) in CLIENT_URL, separated by commas
 const allowedOrigins = [
   "http://localhost:3000",
   "http://127.0.0.1:3000",
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/$/, ""))
+    .filter(Boolean),
 ];
 
 // Socket.IO setup
